@@ -3,6 +3,7 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"time"
 )
@@ -42,6 +43,7 @@ type TraderConfig struct {
 
 	InitialBalance      float64 `json:"initial_balance"`
 	ScanIntervalMinutes int     `json:"scan_interval_minutes"`
+	ScanIntervalSeconds int     `json:"scan_interval_seconds"` // 可选：秒级配置（优先级高于分钟）
 }
 
 // LeverageConfig 杠杆配置
@@ -130,8 +132,8 @@ func (c *Config) Validate() error {
 		if trader.Exchange == "" {
 			trader.Exchange = "binance" // 默认使用币安
 		}
-		if trader.Exchange != "binance" && trader.Exchange != "hyperliquid" && trader.Exchange != "aster" {
-			return fmt.Errorf("trader[%d]: exchange必须是 'binance', 'hyperliquid' 或 'aster'", i)
+		if trader.Exchange != "binance" && trader.Exchange != "hyperliquid" && trader.Exchange != "aster" && trader.Exchange != "mock" {
+			return fmt.Errorf("trader[%d]: exchange必须是 'binance', 'hyperliquid', 'aster' 或 'mock'", i)
 		}
 
 		// 根据平台验证对应的密钥
@@ -147,6 +149,9 @@ func (c *Config) Validate() error {
 			if trader.AsterUser == "" || trader.AsterSigner == "" || trader.AsterPrivateKey == "" {
 				return fmt.Errorf("trader[%d]: 使用Aster时必须配置aster_user, aster_signer和aster_private_key", i)
 			}
+		} else if trader.Exchange == "mock" {
+			// Mock模式不需要任何交易所密钥
+			log.Printf("  ✓ trader[%d]: Mock模式（本地模拟，无需交易所密钥）", i)
 		}
 
 		if trader.AIModel == "qwen" && trader.QwenKey == "" {
@@ -197,5 +202,15 @@ func (c *Config) Validate() error {
 
 // GetScanInterval 获取扫描间隔
 func (tc *TraderConfig) GetScanInterval() time.Duration {
-	return time.Duration(tc.ScanIntervalMinutes) * time.Minute
+	// 优先使用秒级配置（如果设置了）
+	if tc.ScanIntervalSeconds > 0 {
+		return time.Duration(tc.ScanIntervalSeconds) * time.Second
+	}
+	
+	// 否则使用分钟级配置
+	minutes := tc.ScanIntervalMinutes
+	if minutes <= 0 {
+		minutes = 3 // 默认3分钟
+	}
+	return time.Duration(minutes) * time.Minute
 }

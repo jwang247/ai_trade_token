@@ -149,6 +149,12 @@ func NewAutoTrader(config AutoTraderConfig) (*AutoTrader, error) {
 		if err != nil {
 			return nil, fmt.Errorf("初始化Aster交易器失败: %w", err)
 		}
+	case "mock":
+		log.Printf("🏦 [%s] 使用本地模拟交易器（完全本地，无需连接交易所）", config.Name)
+		trader, err = NewMockTrader(config.ID, config.InitialBalance)
+		if err != nil {
+			return nil, fmt.Errorf("初始化Mock交易器失败: %w", err)
+		}
 	default:
 		return nil, fmt.Errorf("不支持的交易平台: %s", config.Exchange)
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"time"
 
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/sonirico/go-hyperliquid"
@@ -57,9 +58,24 @@ func NewHyperliquidTrader(privateKeyHex string, walletAddr string, testnet bool)
 	log.Printf("✓ Hyperliquid交易器初始化成功 (testnet=%v, wallet=%s)", testnet, walletAddr)
 
 	// 获取meta信息（包含精度等配置）
-	meta, err := exchange.Info().Meta(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("获取meta信息失败: %w", err)
+	// ⚠️ 添加重试机制和更详细的错误信息
+	var meta *hyperliquid.Meta
+	maxRetries := 3
+	for i := 0; i < maxRetries; i++ {
+		var metaErr error
+		meta, metaErr = exchange.Info().Meta(ctx)
+		if metaErr == nil {
+			break
+		}
+		err = metaErr // 保存错误到外层err变量
+		log.Printf("⚠️ 获取meta信息失败 (尝试 %d/%d): %v", i+1, maxRetries, metaErr)
+		if i < maxRetries-1 {
+			log.Printf("   等待2秒后重试...")
+			time.Sleep(2 * time.Second)
+		}
+	}
+	if meta == nil {
+		return nil, fmt.Errorf("获取meta信息失败 (已重试%d次): %w", maxRetries, err)
 	}
 
 	return &HyperliquidTrader{

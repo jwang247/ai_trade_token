@@ -32,6 +32,9 @@ decision_logs/
 coin_pool_cache/
 nofx_test
 
+# Mock交易器状态文件
+state/
+
 # Node.js
 web/node_modules/
 node_modules/
